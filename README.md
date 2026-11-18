@@ -28,3 +28,7 @@ Open Activity feed or Explore software from the workspace. Migration 003 adds th
 ## P5/P6 — Releases and community
 
 Open Releases and community on a software identity, or Communities, Messages and Notifications on the workspace. Migration 004 adds release and notification storage; 005 adds community and messaging storage. See [architecture and limitations](docs/lifecycle-communities.md).
+
+## P7 — Reputation and recommendations
+
+Published software has ratings, reviews, endorsements and related products. Owners/admins manage product relationships; signed-in users can access personalized recommendations from discovery. See [P7 design and trust limitations](docs/reputation-recommendations.md).

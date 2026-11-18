@@ -20,7 +20,7 @@ func main() {
  db,err:=pgxpool.New(ctx,platform.DatabaseURL()); if err!=nil {log.Fatal(err)}; defer db.Close()
  mux:=http.NewServeMux()
  mux.HandleFunc("GET /healthz",func(w http.ResponseWriter,r *http.Request){w.Write([]byte("ok"))})
- mux.HandleFunc("GET /readyz",func(w http.ResponseWriter,r *http.Request){c,cancel:=context.WithTimeout(r.Context(),2*time.Second);defer cancel();if err:=db.Ping(c);err!=nil{http.Error(w,"not ready",503);return};var ready bool;if err:=db.QueryRow(c,"SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=5)").Scan(&ready);err!=nil||!ready{http.Error(w,"not ready",503);return};w.Write([]byte("ready"))})
+ mux.HandleFunc("GET /readyz",func(w http.ResponseWriter,r *http.Request){c,cancel:=context.WithTimeout(r.Context(),2*time.Second);defer cancel();if err:=db.Ping(c);err!=nil{http.Error(w,"not ready",503);return};var ready bool;if err:=db.QueryRow(c,"SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=6)").Scan(&ready);err!=nil||!ready{http.Error(w,"not ready",503);return};w.Write([]byte("ready"))})
  identity.New(db).Register(mux)
  software.New(db).Register(mux)
  socialAPI:=social.New(db)
@@ -29,6 +29,8 @@ func main() {
  socialAPI.RegisterLifecycle(mux)
  socialAPI.RegisterCommunity(mux)
  socialAPI.RegisterMessaging(mux)
+ socialAPI.RegisterReputation(mux)
+ socialAPI.RegisterManagedReputation(mux)
  origins:=platform.Origins()
  handler:=http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
   w.Header().Set("X-Content-Type-Options","nosniff")

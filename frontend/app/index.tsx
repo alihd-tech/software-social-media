@@ -45,6 +45,7 @@ function Workspace(){
  {p.id!==active?.id&&<Button title="Switch identity" disabled={busy} secondary onPress={()=>void perform(async()=>{if(s.token){await api.activate(s.token,p.id);await s.refresh();}})}/>}
  {p.kind==='software'&&<Button title="Product studio" secondary disabled={busy} onPress={()=>router.push({pathname:'/manage-software/[id]',params:{id:p.id}})}/>}
  {p.kind==='software'&&<Button title="Releases and community" secondary disabled={busy} onPress={()=>router.push({pathname:'/lifecycle/[id]',params:{id:p.id}})}/>}
+ {p.kind==='software'&&(p.role==='owner'||p.role==='admin')&&<Button title="Product relationships" secondary disabled={busy} onPress={()=>router.push({pathname:'/relationships/[id]',params:{id:p.id}})}/>}
  {p.role!=='viewer'&&<Button title="Edit profile" disabled={busy} secondary onPress={()=>{setEditing(p);setName(p.displayName);setBio(p.bio);}}/>}</View>)}
  <View style={[styles.card,{backgroundColor:t.card,borderColor:t.line}]}><Text style={[styles.sectionTitle,{color:t.ink}]}>{editing?'Edit profile':'Create an identity'}</Text>
  {!editing&&<><View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}><Button title="Software" secondary={kind!=='software'} disabled={busy} onPress={()=>setKind('software')}/><Button title="Organization" secondary={kind!=='organization'} disabled={busy} onPress={()=>setKind('organization')}/></View><Field label="Handle" value={handle} onChangeText={setHandle} autoCapitalize="none" autoCorrect={false} maxLength={30}/></>}
