@@ -15,6 +15,7 @@ import (
 
  "github.com/jackc/pgx/v5"
  "github.com/jackc/pgx/v5/pgxpool"
+ "github.com/jackc/pgx/v5/pgconn"
 )
 type API struct{db *pgxpool.Pool}
 func New(db *pgxpool.Pool)*API{return &API{db}}
@@ -119,7 +120,10 @@ func(a *API) create(w http.ResponseWriter,r *http.Request,tx pgx.Tx,p actor)bool
   if errors.Is(err,pgx.ErrNoRows){fail(w,400,"only original posts can be referenced");return false};if err!=nil{dbfail(w,err);return false}
   if v.RepostOf!=""&&visibility!="public"{fail(w,403,"followers-only posts cannot be reposted");return false}
  }
- _,err:=tx.Exec(r.Context(),"INSERT INTO social_posts(author_id,body,visibility,reply_to,repost_of) VALUES($1,$2,$3,nullif($4,'')::uuid,nullif($5,'')::uuid)",p.id,v.Body,v.Visibility,v.ReplyTo,v.RepostOf);if err!=nil{dbfail(w,err);return false};return true
+ var created string
+ err:=tx.QueryRow(r.Context(),"INSERT INTO social_posts(author_id,body,visibility,reply_to,repost_of) VALUES($1,$2,$3,nullif($4,'')::uuid,nullif($5,'')::uuid) RETURNING id::text",p.id,v.Body,v.Visibility,v.ReplyTo,v.RepostOf).Scan(&created);if err!=nil{dbfail(w,err);return false}
+ if v.ReplyTo!=""{if _,err=tx.Exec(r.Context(),"INSERT INTO identity_notifications(recipient_id,actor_id,kind,subject_id) SELECT author_id,$2,'reply',$3 FROM social_posts WHERE id=$1 AND author_id<>$2",v.ReplyTo,p.id,created);err!=nil{dbfail(w,err);return false}}
+ if _,err=tx.Exec(r.Context(),"INSERT INTO identity_notifications(recipient_id,actor_id,kind,subject_id) SELECT i.id,$1,'mention',$2 FROM social_identities i JOIN social_live_posts sp ON sp.id=$2 WHERE i.handle=ANY($3::text[]) AND i.id<>$1 AND social_can_read(sp,i.id)",p.id,created,mentions(v.Body));err!=nil{dbfail(w,err);return false};return true
 }
 func(a *API) remove(w http.ResponseWriter,r *http.Request,tx pgx.Tx,p actor)bool{
  id,ok:=pathID(w,r,"id");if !ok{return false};tag,err:=tx.Exec(r.Context(),"UPDATE social_posts SET deleted_at=now() WHERE id=$1 AND author_id=$2 AND deleted_at IS NULL",id,p.id);if err!=nil{dbfail(w,err);return false};if tag.RowsAffected()==0{fail(w,404,"post not found");return false};return true
@@ -127,12 +131,12 @@ func(a *API) remove(w http.ResponseWriter,r *http.Request,tx pgx.Tx,p actor)bool
 func(a *API) follow(w http.ResponseWriter,r *http.Request,tx pgx.Tx,p actor)bool{
  id,ok:=pathID(w,r,"id");if !ok{return false};var v struct{Following *bool};if !input(w,r,&v){return false};if v.Following==nil||id==p.id{fail(w,400,"invalid follow");return false}
  if !*v.Following{_,err:=tx.Exec(r.Context(),"DELETE FROM social_follows WHERE follower_id=$1 AND target_id=$2",p.id,id);if err!=nil{dbfail(w,err);return false};return true}
- tag,err:=tx.Exec(r.Context(),"INSERT INTO social_follows(follower_id,target_id) SELECT $1,id FROM social_identities WHERE id=$2 ON CONFLICT DO NOTHING",p.id,id);if err!=nil{dbfail(w,err);return false};if tag.RowsAffected()==0{var exists bool;err=tx.QueryRow(r.Context(),"SELECT EXISTS(SELECT 1 FROM social_identities WHERE id=$1)",id).Scan(&exists);if err!=nil{dbfail(w,err);return false};if !exists{fail(w,404,"identity not found");return false}};return true
+ tag,err:=tx.Exec(r.Context(),"INSERT INTO social_follows(follower_id,target_id) SELECT $1,id FROM social_identities WHERE id=$2 ON CONFLICT DO NOTHING",p.id,id);if err!=nil{dbfail(w,err);return false};if tag.RowsAffected()==0{var exists bool;err=tx.QueryRow(r.Context(),"SELECT EXISTS(SELECT 1 FROM social_identities WHERE id=$1)",id).Scan(&exists);if err!=nil{dbfail(w,err);return false};if !exists{fail(w,404,"identity not found");return false}};if tag.RowsAffected()>0{if _,err=tx.Exec(r.Context(),"INSERT INTO identity_notifications(recipient_id,actor_id,kind) VALUES($1,$2,'follow')",id,p.id);err!=nil{dbfail(w,err);return false}};return true
 }
 func(a *API) react(w http.ResponseWriter,r *http.Request,tx pgx.Tx,p actor)bool{
  id,ok:=pathID(w,r,"id");if !ok{return false};var v struct{Kind string};if !input(w,r,&v){return false}
  if v.Kind!=""&&v.Kind!="like"&&v.Kind!="love"&&v.Kind!="insightful"{fail(w,400,"invalid reaction");return false}
- var err error;if v.Kind==""{_,err=tx.Exec(r.Context(),"DELETE FROM social_reactions WHERE post_id=$1 AND identity_id=$2",id,p.id)}else{if !ensureRead(w,r,tx,p,id){return false};_,err=tx.Exec(r.Context(),"INSERT INTO social_reactions(post_id,identity_id,kind) VALUES($1,$2,$3) ON CONFLICT(post_id,identity_id) DO UPDATE SET kind=excluded.kind,created_at=now()",id,p.id,v.Kind)}
+ var err error;if v.Kind==""{_,err=tx.Exec(r.Context(),"DELETE FROM social_reactions WHERE post_id=$1 AND identity_id=$2",id,p.id)}else{if !ensureRead(w,r,tx,p,id){return false};var tag pgconn.CommandTag;tag,err=tx.Exec(r.Context(),"INSERT INTO social_reactions(post_id,identity_id,kind) VALUES($1,$2,$3) ON CONFLICT(post_id,identity_id) DO UPDATE SET kind=excluded.kind,created_at=now() WHERE social_reactions.kind<>excluded.kind",id,p.id,v.Kind);if err==nil&&tag.RowsAffected()>0{_,err=tx.Exec(r.Context(),"INSERT INTO identity_notifications(recipient_id,actor_id,kind,subject_id) SELECT author_id,$2,'reaction',$1 FROM social_posts WHERE id=$1 AND author_id<>$2",id,p.id)}}
  if err!=nil{dbfail(w,err);return false};return true
 }
 func(a *API) bookmark(w http.ResponseWriter,r *http.Request,tx pgx.Tx,p actor)bool{
