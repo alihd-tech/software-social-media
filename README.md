@@ -16,3 +16,7 @@ API health: http://localhost:8080/healthz. Readiness: /readyz.
 Contract: [OpenAPI](packages/contracts/openapi.yaml).
 
 P0/P1 foundation: identity model, email/password development auth, opaque expiring sessions, member permissions, personal onboarding, identity creation/profile editing and switching. See [architecture](docs/architecture.md) for constraints and next steps. Not production-ready. No social feed persistence yet.
+
+## P2 — Software products
+
+Create a software identity in the workspace, open its Product Studio and save a private draft or publish a product profile. Published profiles appear in the public software directory. See [P2 architecture and limitations](docs/software-profiles.md).
