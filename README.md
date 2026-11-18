@@ -15,8 +15,12 @@ Requirements: Go 1.23+, Node 22, npm, Docker Compose.
 API health: http://localhost:8080/healthz. Readiness: /readyz.
 Contract: [OpenAPI](packages/contracts/openapi.yaml).
 
-P0/P1 foundation: identity model, email/password development auth, opaque expiring sessions, member permissions, personal onboarding, identity creation/profile editing and switching. See [architecture](docs/architecture.md) for constraints and next steps. Not production-ready. No social feed persistence yet.
+P0/P1 foundation: identity model, email/password development auth, opaque expiring sessions, member permissions, personal onboarding, identity creation/profile editing and switching. See [architecture](docs/architecture.md) for constraints and next steps. Not production-ready. Social feeds and discovery are now available as development features.
 
 ## P2 — Software products
 
 Create a software identity in the workspace, open its Product Studio and save a private draft or publish a product profile. Published profiles appear in the public software directory. See [P2 architecture and limitations](docs/software-profiles.md).
+
+## P3/P4 — Social and discovery
+
+Open Activity feed or Explore software from the workspace. Migration 003 adds the social graph, posts, interactions, reports and private software collections. See [social and discovery design](docs/social-discovery.md) for privacy semantics, ranking and limitations.

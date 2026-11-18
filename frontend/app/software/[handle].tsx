@@ -2,11 +2,12 @@ import React,{useEffect,useState} from 'react';
 import {ActivityIndicator,Linking,ScrollView,Text,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useLocalSearchParams,useRouter} from 'expo-router';
+import {useSession} from '../../src/session';
 import {api,type SoftwareProduct} from '../../src/api';
 import {Button,styles,useTheme} from '../../src/ui';
 
 export default function SoftwareProfile(){
- const t=useTheme(),router=useRouter(),{handle}=useLocalSearchParams<{handle:string}>();
+ const t=useTheme(),router=useRouter(),session=useSession(),{handle}=useLocalSearchParams<{handle:string}>();
  const [p,setProduct]=useState<SoftwareProduct|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0);
  useEffect(()=>{let live=true;setLoading(true);setError('');setProduct(null);if(!handle){setLoading(false);return;}
  api.publicSoftware(handle).then(v=>{if(live)setProduct(v);}).catch(e=>{if(live)setError(e instanceof Error?e.message:'Could not load profile');}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[handle,reload]);
@@ -17,6 +18,7 @@ export default function SoftwareProfile(){
  <View style={[styles.card,{backgroundColor:t.card,borderColor:t.line}]}><View style={{width:72,height:72,borderRadius:20,backgroundColor:t.accent,justifyContent:'center',alignItems:'center'}}><Text style={{color:t.onAccent,fontSize:32,fontWeight:'800'}}>{p.displayName.slice(0,2).toUpperCase()}</Text></View>
  <Text style={{color:t.muted,fontSize:12,fontWeight:'700',letterSpacing:1.5}}>SOFTWARE / {p.category.toUpperCase()}</Text><Text style={{color:t.ink,fontSize:36,fontWeight:'800',letterSpacing:-1.3}}>{p.displayName}</Text>
  <Text style={{color:t.muted}}>@{p.handle}</Text><Text style={{color:t.ink,fontSize:19,lineHeight:27}}>{p.tagline}</Text>
+ {session.token&&session.me?.activeIdentityId!==p.id?<Button title="Follow product" secondary onPress={()=>{void api.follow(session.token!,p.id,true).then(()=>setError('Following this product.')).catch(e=>setError(e.message));}}/>:null}
  {p.websiteUrl?<Button title="Visit official website" onPress={()=>void open(p.websiteUrl)}/>:null}
  {p.repositoryUrl?<Button title="Source repository" secondary onPress={()=>void open(p.repositoryUrl)}/>:null}
  {p.documentationUrl?<Button title="Documentation" secondary onPress={()=>void open(p.documentationUrl)}/>:null}
