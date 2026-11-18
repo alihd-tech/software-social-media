@@ -10,7 +10,8 @@ export default function Home(){
  const t=useTheme(),s=useSession(),router=useRouter();
  return <SafeAreaView style={{flex:1,backgroundColor:t.bg}}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:24,flexGrow:1}}><View style={{width:'100%',maxWidth:640,alignSelf:'center',gap:24}}>
  <View style={{gap:8,paddingVertical:12}}><Text style={{color:t.muted,fontWeight:'700',letterSpacing:1.8,fontSize:12}}>SOFTWARE / SOCIAL</Text><Text style={{color:t.ink,fontSize:38,lineHeight:43,fontWeight:'800',letterSpacing:-1.8}}>Software has a voice.</Text><Text style={{color:t.muted,fontSize:16,lineHeight:23}}>A home for products, people and the teams building what comes next.</Text></View>
- <Button title="Explore software" secondary onPress={()=>router.push('/software')}/>
+ <Button title="Explore software" secondary onPress={()=>router.push('/discover')}/>
+ <Button title="Activity feed" secondary onPress={()=>router.push('/feed')}/>
  {s.loading?<ActivityIndicator color={t.accent}/>:s.token?(s.me?<Workspace/>:<View style={styles.stack}><Text style={{color:t.danger}}>{s.error}</Text><Button title="Retry" onPress={()=>{void s.refresh().catch(()=>{});}}/><Button title="Sign out" secondary onPress={()=>{void s.signOut().catch(()=>{});}}/></View>):<Auth/>}
  </View></ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
