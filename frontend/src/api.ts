@@ -24,6 +24,11 @@ export type Conversation={id:string;peerId:string;handle:string;displayName:stri
 export type DirectMessage={id:string;senderId:string;body:string;createdAt:string};
 export type IdentityNotification={id:string;kind:string;actorHandle:string;subjectId:string;createdAt:string;read:boolean};
 export type Page<T>={items:T[];nextCursor:string};
+export type Reputation={average:number;reviewCount:number;endorsements:number;distribution:number[]};
+export type Review={id:string;handle:string;displayName:string;rating:number;body:string;createdAt:string;updatedAt:string;helpful:number};
+export type MyReview={eligible:boolean;rating:number;body:string;endorsed:boolean};
+export type RelatedProduct={id:string;handle:string;displayName:string;tagline:string;category:string;kind:string;reason:string};
+export type Recommendation={id:string;handle:string;displayName:string;tagline:string;category:string;rating:number;reviewCount:number;score:number;reason:string};
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
@@ -44,6 +49,18 @@ const community=(id:string)=>'/communities/'+encodeURIComponent(id);
 const topicPath=(id:string,topic:string)=>community(id)+'/topics/'+encodeURIComponent(topic);
 const conversation=(id:string)=>'/messages/conversations/'+encodeURIComponent(id);
 export const api = {
+ reputation:(handle:string)=>request<Reputation>('/software/'+encodeURIComponent(handle)+'/reputation'),
+ reviews:(handle:string,after='')=>request<Page<Review>>('/software/'+encodeURIComponent(handle)+'/reviews?'+params({after})),
+ myReview:(token:string,id:string)=>request<MyReview>('/reputation/software/'+encodeURIComponent(id)+'/mine','GET',token),
+ saveReview:(token:string,id:string,rating:number,body:string)=>request<void>('/reputation/software/'+encodeURIComponent(id)+'/review','PUT',token,{rating,body}),
+ deleteReview:(token:string,id:string)=>request<void>('/reputation/software/'+encodeURIComponent(id)+'/review','DELETE',token),
+ endorse:(token:string,id:string,endorsed:boolean)=>request<void>('/reputation/software/'+encodeURIComponent(id)+'/endorsement','PUT',token,{endorsed}),
+ helpful:(token:string,id:string,helpful:boolean)=>request<void>('/reputation/reviews/'+encodeURIComponent(id)+'/helpful','PUT',token,{helpful}),
+ reportReview:(token:string,id:string,reason:string)=>request<void>('/reputation/reviews/'+encodeURIComponent(id)+'/report','POST',token,{reason}),
+ relationships:(handle:string)=>request<RelatedProduct[]>('/software/'+encodeURIComponent(handle)+'/relationships'),
+ managedRelationships:(token:string,id:string)=>request<RelatedProduct[]>(managed(id)+'/relationships','GET',token),
+ setRelationship:(token:string,id:string,target:string,kind:'alternative'|'integration'|'related',saved:boolean)=>request<void>(managed(id)+'/relationships/'+encodeURIComponent(target),'PUT',token,{kind,saved}),
+ recommendations:(token:string)=>request<Recommendation[]>('/discovery/recommendations','GET',token),
  publicReleases:(handle:string)=>request<Release[]>('/software/'+encodeURIComponent(handle)+'/releases'),
  managedReleases:(token:string,id:string)=>request<Release[]>(managed(id)+'/releases','GET',token),
  createRelease:(token:string,id:string,body:{version:string;title:string;notes:string;prerelease:boolean})=>request<void>(managed(id)+'/releases','POST',token,body),
