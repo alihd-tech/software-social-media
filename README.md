@@ -24,3 +24,7 @@ Create a software identity in the workspace, open its Product Studio and save a 
 ## P3/P4 — Social and discovery
 
 Open Activity feed or Explore software from the workspace. Migration 003 adds the social graph, posts, interactions, reports and private software collections. See [social and discovery design](docs/social-discovery.md) for privacy semantics, ranking and limitations.
+
+## P5/P6 — Releases and community
+
+Open Releases and community on a software identity, or Communities, Messages and Notifications on the workspace. Migration 004 adds release and notification storage; 005 adds community and messaging storage. See [architecture and limitations](docs/lifecycle-communities.md).

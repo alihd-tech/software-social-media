@@ -19,6 +19,7 @@ export default function SoftwareProfile(){
  <Text style={{color:t.muted,fontSize:12,fontWeight:'700',letterSpacing:1.5}}>SOFTWARE / {p.category.toUpperCase()}</Text><Text style={{color:t.ink,fontSize:36,fontWeight:'800',letterSpacing:-1.3}}>{p.displayName}</Text>
  <Text style={{color:t.muted}}>@{p.handle}</Text><Text style={{color:t.ink,fontSize:19,lineHeight:27}}>{p.tagline}</Text>
  {session.token&&session.me?.activeIdentityId!==p.id?<Button title="Follow product" secondary onPress={()=>{void api.follow(session.token!,p.id,true).then(()=>setError('Following this product.')).catch(e=>setError(e.message));}}/>:null}
+ <Button title="Release history" secondary onPress={()=>router.push({pathname:'/releases/[handle]',params:{handle:p.handle}})}/>
  {p.websiteUrl?<Button title="Visit official website" onPress={()=>void open(p.websiteUrl)}/>:null}
  {p.repositoryUrl?<Button title="Source repository" secondary onPress={()=>void open(p.repositoryUrl)}/>:null}
  {p.documentationUrl?<Button title="Documentation" secondary onPress={()=>void open(p.documentationUrl)}/>:null}

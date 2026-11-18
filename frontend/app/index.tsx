@@ -12,6 +12,9 @@ export default function Home(){
  <View style={{gap:8,paddingVertical:12}}><Text style={{color:t.muted,fontWeight:'700',letterSpacing:1.8,fontSize:12}}>SOFTWARE / SOCIAL</Text><Text style={{color:t.ink,fontSize:38,lineHeight:43,fontWeight:'800',letterSpacing:-1.8}}>Software has a voice.</Text><Text style={{color:t.muted,fontSize:16,lineHeight:23}}>A home for products, people and the teams building what comes next.</Text></View>
  <Button title="Explore software" secondary onPress={()=>router.push('/discover')}/>
  <Button title="Activity feed" secondary onPress={()=>router.push('/feed')}/>
+ <Button title="Communities" secondary onPress={()=>router.push('/communities')}/>
+ <Button title="Messages" secondary onPress={()=>router.push('/messages')}/>
+ <Button title="Notifications" secondary onPress={()=>router.push('/notifications')}/>
  {s.loading?<ActivityIndicator color={t.accent}/>:s.token?(s.me?<Workspace/>:<View style={styles.stack}><Text style={{color:t.danger}}>{s.error}</Text><Button title="Retry" onPress={()=>{void s.refresh().catch(()=>{});}}/><Button title="Sign out" secondary onPress={()=>{void s.signOut().catch(()=>{});}}/></View>):<Auth/>}
  </View></ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
@@ -41,6 +44,7 @@ function Workspace(){
  {s.me?.identities.map(p=><View key={p.id} style={[styles.card,{backgroundColor:t.card,borderColor:t.line}]}><Text style={{color:t.muted,fontSize:12,fontWeight:'700'}}>{p.kind.toUpperCase()} · {p.role}{p.id===active?.id?' · ACTIVE':''}</Text><Text style={{color:t.ink,fontSize:18,fontWeight:'700'}}>{p.displayName}</Text><Text style={{color:t.muted}}>@{p.handle}</Text>
  {p.id!==active?.id&&<Button title="Switch identity" disabled={busy} secondary onPress={()=>void perform(async()=>{if(s.token){await api.activate(s.token,p.id);await s.refresh();}})}/>}
  {p.kind==='software'&&<Button title="Product studio" secondary disabled={busy} onPress={()=>router.push({pathname:'/manage-software/[id]',params:{id:p.id}})}/>}
+ {p.kind==='software'&&<Button title="Releases and community" secondary disabled={busy} onPress={()=>router.push({pathname:'/lifecycle/[id]',params:{id:p.id}})}/>}
  {p.role!=='viewer'&&<Button title="Edit profile" disabled={busy} secondary onPress={()=>{setEditing(p);setName(p.displayName);setBio(p.bio);}}/>}</View>)}
  <View style={[styles.card,{backgroundColor:t.card,borderColor:t.line}]}><Text style={[styles.sectionTitle,{color:t.ink}]}>{editing?'Edit profile':'Create an identity'}</Text>
  {!editing&&<><View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}><Button title="Software" secondary={kind!=='software'} disabled={busy} onPress={()=>setKind('software')}/><Button title="Organization" secondary={kind!=='organization'} disabled={busy} onPress={()=>setKind('organization')}/></View><Field label="Handle" value={handle} onChangeText={setHandle} autoCapitalize="none" autoCorrect={false} maxLength={30}/></>}

@@ -15,6 +15,15 @@ export type DiscoveryItem={id:string;handle:string;displayName:string;tagline:st
 export type Category={name:string;count:number};
 export type Collection={id:string;name:string;createdAt:string;count:number};
 const params=(v:Record<string,string>)=>Object.entries(v).map(([k,x])=>encodeURIComponent(k)+'='+encodeURIComponent(x)).join('&');
+export type Release={id:string;version:string;title:string;notes:string;source:'manual'|'github';url:string;prerelease:boolean;releasedAt:string;announced:boolean};
+export type GithubConnection={repository:string;lastSyncAt:string|null;verified:boolean};
+export type Community={id:string;softwareId:string;handle:string;title:string;description:string;joined:boolean;members:number};
+export type Topic={id:string;authorId:string;handle:string;kind:'discussion'|'question'|'feature'|'bug';title:string;body:string;createdAt:string;closed:boolean;replyCount:number};
+export type CommunityReply={id:string;authorId:string;handle:string;body:string;createdAt:string};
+export type Conversation={id:string;peerId:string;handle:string;displayName:string;blocked:boolean;blockedByMe:boolean;createdAt:string};
+export type DirectMessage={id:string;senderId:string;body:string;createdAt:string};
+export type IdentityNotification={id:string;kind:string;actorHandle:string;subjectId:string;createdAt:string;read:boolean};
+export type Page<T>={items:T[];nextCursor:string};
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
@@ -30,7 +39,35 @@ async function request<T>(path: string, method = 'GET', token?: string, body?: u
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
+const managed=(id:string)=>'/managed/software/'+encodeURIComponent(id);
+const community=(id:string)=>'/communities/'+encodeURIComponent(id);
+const topicPath=(id:string,topic:string)=>community(id)+'/topics/'+encodeURIComponent(topic);
+const conversation=(id:string)=>'/messages/conversations/'+encodeURIComponent(id);
 export const api = {
+ publicReleases:(handle:string)=>request<Release[]>('/software/'+encodeURIComponent(handle)+'/releases'),
+ managedReleases:(token:string,id:string)=>request<Release[]>(managed(id)+'/releases','GET',token),
+ createRelease:(token:string,id:string,body:{version:string;title:string;notes:string;prerelease:boolean})=>request<void>(managed(id)+'/releases','POST',token,body),
+ announceRelease:(token:string,id:string,release:string)=>request<void>(managed(id)+'/releases/'+encodeURIComponent(release)+'/announce','POST',token),
+ githubConnection:(token:string,id:string)=>request<GithubConnection>(managed(id)+'/github','GET',token),
+ connectGithub:(token:string,id:string,repository:string)=>request<void>(managed(id)+'/github','PUT',token,{repository}),
+ disconnectGithub:(token:string,id:string)=>request<void>(managed(id)+'/github','DELETE',token),
+ syncGithub:(token:string,id:string)=>request<{processed:number}>(managed(id)+'/github/sync','POST',token),
+ communities:(token:string,q='')=>request<Community[]>('/communities?'+params({q}),'GET',token),
+ saveCommunity:(token:string,id:string,title:string,description:string)=>request<void>(managed(id)+'/community','PUT',token,{title,description}),
+ joinCommunity:(token:string,id:string,joined:boolean)=>request<void>(community(id)+'/membership','PUT',token,{joined}),
+ topics:(token:string,id:string,after='')=>request<Page<Topic>>(community(id)+'/topics?'+params({after}),'GET',token),
+ createTopic:(token:string,id:string,body:{kind:Topic['kind'];title:string;body:string})=>request<void>(community(id)+'/topics','POST',token,body),
+ topicReplies:(token:string,id:string,topic:string,after='')=>request<Page<CommunityReply>>(topicPath(id,topic)+'/replies?'+params({after}),'GET',token),
+ createTopicReply:(token:string,id:string,topic:string,body:string)=>request<void>(topicPath(id,topic)+'/replies','POST',token,{body}),
+ topicState:(token:string,id:string,topic:string,body:{closed?:boolean;deleted?:boolean})=>request<void>(topicPath(id,topic)+'/state','PUT',token,body),
+ conversations:(token:string)=>request<Conversation[]>('/messages/conversations','GET',token),
+ startConversation:(token:string,peerId:string)=>request<void>('/messages/conversations','POST',token,{peerId}),
+ messages:(token:string,id:string,after='')=>request<Page<DirectMessage>>(conversation(id)+'?'+params({after}),'GET',token),
+ sendMessage:(token:string,id:string,body:string)=>request<void>(conversation(id),'POST',token,{body}),
+ messageBlock:(token:string,id:string,blocked:boolean)=>request<void>('/messages/blocks/'+encodeURIComponent(id),'PUT',token,{blocked}),
+ notifications:(token:string,after='')=>request<Page<IdentityNotification>>('/notifications?'+params({after}),'GET',token),
+ markNotification:(token:string,id:string)=>request<void>('/notifications/'+encodeURIComponent(id)+'/read','PUT',token),
+ markAllNotifications:(token:string)=>request<void>('/notifications/read-all','POST',token),
   feed:(token:string,mode:FeedMode,after='')=>request<FeedPage>('/social/feed?'+params({mode,after}),'GET',token),
   socialIdentities:(token:string,q:string)=>request<SocialIdentity[]>('/social/identities?'+params({q}),'GET',token),
   follow:(token:string,id:string,following:boolean)=>request<void>('/social/follows/'+encodeURIComponent(id),'PUT',token,{following}),
