@@ -62,6 +62,9 @@ func (a *API) Register(m *http.ServeMux){
  m.HandleFunc("POST /v1/auth/register",a.register)
  m.HandleFunc("POST /v1/auth/login",a.login)
  m.HandleFunc("POST /v1/auth/logout",a.secure(a.logout))
+ m.HandleFunc("GET /v1/auth/sessions",a.secure(a.sessions))
+ m.HandleFunc("POST /v1/auth/sessions/revoke-others",a.secure(a.revokeOthers))
+ m.HandleFunc("POST /v1/auth/password",a.secure(a.changePassword))
  m.HandleFunc("GET /v1/me",a.secure(a.me))
  m.HandleFunc("GET /v1/identities",a.secure(a.list))
  m.HandleFunc("POST /v1/identities",a.secure(a.create))
@@ -90,7 +93,7 @@ func (a *API) register(w http.ResponseWriter,r *http.Request){
  if err=tx.QueryRow(ctx,"INSERT INTO accounts(email,password_hash) VALUES($1,$2) RETURNING id::text",in.Email,string(hash)).Scan(&account);err!=nil{dbError(w,err);return}
  if err=tx.QueryRow(ctx,"INSERT INTO identities(kind,handle,display_name,account_id) VALUES('user',$1,$2,$3) RETURNING id::text",in.Handle,in.DisplayName,account).Scan(&id);err!=nil{dbError(w,err);return}
  if _,err=tx.Exec(ctx,"INSERT INTO identity_members VALUES($1,$2,'owner')",id,account);err!=nil{dbError(w,err);return}
- if _,err=tx.Exec(ctx,"INSERT INTO sessions VALUES($1,$2,$3,now()+interval '7 days')",tokenHash,account,id);err!=nil{dbError(w,err);return}
+ if _,err=tx.Exec(ctx,"INSERT INTO sessions(token_hash,account_id,active_identity_id,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",tokenHash,account,id);err!=nil{dbError(w,err);return}
  if err=tx.Commit(ctx);err!=nil{dbError(w,err);return}
  respond(w,201,map[string]string{"token":token,"activeIdentityId":id})
 }
@@ -101,9 +104,7 @@ func (a *API) login(w http.ResponseWriter,r *http.Request){
  err:=a.db.QueryRow(r.Context(),"SELECT a.id::text,a.password_hash,i.id::text FROM accounts a JOIN identities i ON i.account_id=a.id WHERE a.email=$1",strings.ToLower(strings.TrimSpace(in.Email))).Scan(&account,&hash,&id)
  if errors.Is(err,pgx.ErrNoRows){fail(w,401,"invalid credentials");return};if err!=nil{dbError(w,err);return}
  if bcrypt.CompareHashAndPassword([]byte(hash),[]byte(in.Password))!=nil{fail(w,401,"invalid credentials");return}
- token,h,err:=newToken();if err!=nil{dbError(w,err);return}
- if _,err=a.db.Exec(r.Context(),"INSERT INTO sessions VALUES($1,$2,$3,now()+interval '7 days')",h,account,id);err!=nil{dbError(w,err);return}
- respond(w,200,map[string]string{"token":token,"activeIdentityId":id})
+ a.issueLogin(w,r,account,hash,id)
 }
 func (a *API) logout(w http.ResponseWriter,r *http.Request,p principal){
  if _,err:=a.db.Exec(r.Context(),"DELETE FROM sessions WHERE token_hash=$1",p.hash);err!=nil{dbError(w,err);return};w.WriteHeader(204)
