@@ -2,6 +2,13 @@ package platform
 
 import (
  "net/http/httptest"
+ "net/http"
+ "context"
+ "fmt"
+ "os"
+ "time"
+ "github.com/jackc/pgx/v5/pgxpool"
+ "github.com/alihd-tech/software-social-media/backend/migrations"
  "net/netip"
  "testing"
 )
@@ -23,4 +30,26 @@ func TestProductionConfig(t *testing.T){
  t.Setenv("DATABASE_URL","postgres://user:long-password-for-test@db/db?sslmode=require")
  if _,e:=LoadSecurity();e!=nil{t.Fatal(e)}
  t.Setenv("CORS_ORIGINS","http://app.example.com");if _,e:=LoadSecurity();e==nil{t.Fatal("accepted insecure origin")}
+}
+
+func TestPersistentLimiter(t *testing.T){
+ raw:=os.Getenv("TEST_DATABASE_URL");if raw==""{t.Skip("TEST_DATABASE_URL not set")}
+ ctx,cancel:=context.WithTimeout(context.Background(),time.Minute);defer cancel()
+ db,err:=pgxpool.New(ctx,raw);if err!=nil{t.Fatal(err)};defer db.Close()
+ if err=migrations.Apply(ctx,db);err!=nil{t.Fatal(err)}
+ // Each run gets an isolated test bucket; no global table truncation.
+ startStamp:=uint64(time.Now().UnixNano())
+ var minute time.Time;if err=db.QueryRow(ctx,"SELECT date_trunc('minute',now())").Scan(&minute);err!=nil{t.Fatal(err)}
+ for n:=0;n<9;n++{
+  r:=httptest.NewRequest("POST","/v1/auth/login",nil).WithContext(ctx);
+  // Direct admission uses the same persistent upsert as the middleware via trusted test IP.
+  s:=Security{Proxy:netip.MustParsePrefix("192.0.2.0/24")}
+  r.RemoteAddr="192.0.2.1:1234"
+  r.Header.Set("X-Real-IP",fmt.Sprintf("2001:db8:%x:%x::1",uint16(startStamp>>16),uint16(startStamp)))
+  w:=httptest.NewRecorder()
+  accepted:=allow(w,r,db,s)
+  var current time.Time;if err=db.QueryRow(ctx,"SELECT date_trunc('minute',now())").Scan(&current);err!=nil{t.Fatal(err)};if !minute.Equal(current){t.Skip("minute boundary during fixed window test")}
+  if n<8&&!accepted{t.Fatalf("request %d unexpectedly blocked: %d",n,w.Code)}
+  if n==8&&(accepted||w.Code!=http.StatusTooManyRequests){t.Fatal("limit not enforced")}
+ }
 }

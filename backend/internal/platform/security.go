@@ -50,7 +50,7 @@ func(s Security) secureTransport(r *http.Request)bool{return r.TLS!=nil||(s.trus
 type limitSpec struct{key string; max int}
 func limits(r *http.Request,ip string)[]limitSpec{
  out:=[]limitSpec{{"ip:"+ip,600}}
- if r.Method=="POST"&&(r.URL.Path=="/v1/auth/login"||r.URL.Path=="/v1/auth/register"){out=append(out,limitSpec{"auth:"+ip,8})}
+ if r.Method=="POST"&&(r.URL.Path=="/v1/auth/login"||r.URL.Path=="/v1/auth/register"||r.URL.Path=="/v1/auth/password"){out=append(out,limitSpec{"auth:"+ip,8})}
  if r.Method!="GET"&&r.Method!="HEAD"&&r.Method!="OPTIONS"{
   if token,ok:=strings.CutPrefix(r.Header.Get("Authorization"),"Bearer ");ok&&len(token)==43{out=append(out,limitSpec{"write:"+token,60})}
  }
