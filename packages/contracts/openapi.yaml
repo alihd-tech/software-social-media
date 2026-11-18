@@ -1,0 +1,167 @@
+openapi: 3.0.3
+info: {title: Software Social Media API, version: 0.1.0}
+servers: [{url: "http://localhost:8080"}]
+security: [{bearer: []}]
+paths:
+  /healthz:
+    get:
+      security: []
+      responses: {"200": {description: Alive}}
+  /readyz:
+    get:
+      security: []
+      responses: {"200": {description: Ready}, "503": {description: Not ready}}
+  /v1/auth/register:
+    post:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Register"}
+      responses:
+        "201": {$ref: "#/components/responses/Session"}
+        "400": {description: Invalid input}
+        "409": {description: Duplicate email or handle}
+  /v1/auth/login:
+    post:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Login"}
+      responses:
+        "200": {$ref: "#/components/responses/Session"}
+        "401": {description: Invalid credentials}
+  /v1/auth/logout:
+    post:
+      responses: {"204": {description: Revoked}, "401": {description: Unauthorized}}
+  /v1/me:
+    get:
+      responses:
+        "200":
+          description: Current identity context
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [activeIdentityId, identities]
+                properties:
+                  activeIdentityId: {type: string, format: uuid}
+                  identities: {type: array, items: {$ref: "#/components/schemas/Profile"}}
+        "401": {description: Unauthorized}
+  /v1/identities:
+    get:
+      responses:
+        "200":
+          description: Authorized identities
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/Profile"}}
+        "401": {description: Unauthorized}
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CreateIdentity"}
+      responses:
+        "201": {$ref: "#/components/responses/Profile"}
+        "400": {description: Invalid input}
+        "401": {description: Unauthorized}
+        "409": {description: Handle already in use}
+  /v1/identities/{id}:
+    parameters: [{$ref: "#/components/parameters/IdentityId"}]
+    patch:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/EditProfile"}
+      responses:
+        "200": {$ref: "#/components/responses/Profile"}
+        "400": {description: Invalid input}
+        "401": {description: Unauthorized}
+        "403": {description: Not authorized}
+  /v1/identities/{id}/activate:
+    parameters: [{$ref: "#/components/parameters/IdentityId"}]
+    post:
+      responses:
+        "200":
+          description: Active identity changed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [activeIdentityId]
+                properties:
+                  activeIdentityId: {type: string, format: uuid}
+        "400": {description: Invalid ID}
+        "401": {description: Unauthorized}
+        "403": {description: Not authorized}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  parameters:
+    IdentityId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  schemas:
+    Login:
+      type: object
+      required: [email, password]
+      properties:
+        email: {type: string, format: email}
+        password: {type: string, format: password}
+    Register:
+      allOf:
+        - {$ref: "#/components/schemas/Login"}
+        - type: object
+          required: [handle, displayName]
+          properties:
+            handle: {type: string, pattern: "^[a-z0-9][a-z0-9_]{2,29}$"}
+            displayName: {type: string, maxLength: 80, minLength: 1}
+    EditProfile:
+      type: object
+      required: [displayName, bio]
+      properties:
+        displayName: {type: string, minLength: 1, maxLength: 80}
+        bio: {type: string, maxLength: 500}
+    CreateIdentity:
+      allOf:
+        - {$ref: "#/components/schemas/EditProfile"}
+        - type: object
+          required: [kind, handle]
+          properties:
+            kind: {type: string, enum: [software, organization]}
+            handle: {type: string, pattern: "^[a-z0-9][a-z0-9_]{2,29}$"}
+    Profile:
+      type: object
+      required: [id, kind, handle, displayName, bio, role]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [user, software, organization]}
+        handle: {type: string}
+        displayName: {type: string}
+        bio: {type: string}
+        role: {type: string, enum: [owner, admin, editor, viewer]}
+    Session:
+      type: object
+      required: [token, activeIdentityId]
+      properties:
+        token: {type: string}
+        activeIdentityId: {type: string, format: uuid}
+  responses:
+    Session:
+      description: Authenticated session
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Session"}
+    Profile:
+      description: Identity profile
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Profile"}
