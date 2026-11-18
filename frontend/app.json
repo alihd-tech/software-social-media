@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Software Social Media",
+    "slug": "software-social-media",
+    "scheme": "softwaresocial",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "ios": {
+      "bundleIdentifier": "ir.software.social"
+    },
+    "android": {
+      "package": "ir.software.social"
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

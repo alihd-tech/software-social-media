@@ -1,5 +1,18 @@
 # Software Social Media
 
-A software-centric social network for people, software products and organizations.
+Software is a first-class social identity. People, products and organizations can publish, follow and build communities.
 
-Go API and React Native / Expo client. Initial development is private.
+## Development
+
+Requirements: Go 1.23+, Node 22, npm, Docker Compose.
+
+1. Copy `.env.example` to `.env`. Local-only defaults are not production credentials.
+2. Run `docker compose up -d postgres redis`.
+3. In `backend`, run `go mod tidy`, then `go run ./cmd/migrate` and `go run ./cmd/api` (see environment example; export DATABASE_URL if not using defaults).
+4. In `frontend`, run `npm install` and `npm start`. Set EXPO_PUBLIC_API_URL for a physical device (your development machine's LAN address).
+5. To start the API in Docker instead, run `docker compose up --build api`.
+
+API health: http://localhost:8080/healthz. Readiness: /readyz.
+Contract: [OpenAPI](packages/contracts/openapi.yaml).
+
+P0/P1 foundation: identity model, email/password development auth, opaque expiring sessions, member permissions, personal onboarding, identity creation/profile editing and switching. See [architecture](docs/architecture.md) for constraints and next steps. Not production-ready. No social feed persistence yet.

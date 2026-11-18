@@ -1,0 +1,11 @@
+# Local configuration
+.env
+.env.*
+!.env.example
+node_modules/
+.expo/
+dist/
+coverage/
+*.log
+backend/bin/
+.DS_Store
