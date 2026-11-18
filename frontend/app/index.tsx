@@ -40,6 +40,8 @@ function Workspace(){
  function submit(){void perform(async()=>{if(!s.token)return;if(editing){await api.edit(s.token,editing.id,{displayName:name.trim(),bio});}else{await api.create(s.token,{kind,handle:handle.trim(),displayName:name.trim(),bio});}reset();await s.refresh();});}
  return <View style={styles.stack}>
  <View style={[styles.card,{backgroundColor:t.card,borderColor:t.line}]}><Text style={{color:t.muted,fontSize:12,fontWeight:'700'}}>ACTIVE IDENTITY</Text><Text style={[styles.sectionTitle,{color:t.ink}]}>{active?.displayName||'Your identity'}</Text><Text style={{color:t.muted}}>@{active?.handle} · {active?.kind}</Text>{!!active?.bio&&<Text style={{color:t.ink}}>{active.bio}</Text>}<Button secondary title="Sign out" disabled={busy} onPress={()=>void perform(s.signOut)}/></View>
+ <Button title="Security and sessions" secondary onPress={()=>router.push('/security')}/>
+ <Button title="Moderation" secondary onPress={()=>router.push('/moderation')}/>
  <Text style={[styles.sectionTitle,{color:t.ink}]}>Your identities</Text>
  {s.me?.identities.map(p=><View key={p.id} style={[styles.card,{backgroundColor:t.card,borderColor:t.line}]}><Text style={{color:t.muted,fontSize:12,fontWeight:'700'}}>{p.kind.toUpperCase()} · {p.role}{p.id===active?.id?' · ACTIVE':''}</Text><Text style={{color:t.ink,fontSize:18,fontWeight:'700'}}>{p.displayName}</Text><Text style={{color:t.muted}}>@{p.handle}</Text>
  {p.id!==active?.id&&<Button title="Switch identity" disabled={busy} secondary onPress={()=>void perform(async()=>{if(s.token){await api.activate(s.token,p.id);await s.refresh();}})}/>}

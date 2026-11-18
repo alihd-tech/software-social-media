@@ -29,6 +29,8 @@ export type Review={id:string;handle:string;displayName:string;rating:number;bod
 export type MyReview={eligible:boolean;rating:number;body:string;endorsed:boolean};
 export type RelatedProduct={id:string;handle:string;displayName:string;tagline:string;category:string;kind:string;reason:string};
 export type Recommendation={id:string;handle:string;displayName:string;tagline:string;category:string;rating:number;reviewCount:number;score:number;reason:string};
+export type SessionInfo={id:string;createdAt:string;expiresAt:string;current:boolean};
+export type ReportCase={id:string;kind:'post'|'review';body:string;reports:number;firstReportedAt:string};
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
@@ -37,7 +39,12 @@ async function request<T>(path: string, method = 'GET', token?: string, body?: u
   const headers: Record<string,string> = { Accept: 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const res = await fetch(base + '/v1' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
+  let res:Response;
+  try{res=await fetch(base+'/v1'+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal});}
+  catch(e){if(controller.signal.aborted)throw new Error('Request timed out. Refresh before retrying a write.');throw e;}
+  finally{clearTimeout(timer);}
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new ApiError(res.status, typeof data.error === 'string' ? data.error : 'Request failed (' + res.status + ')');
@@ -49,6 +56,12 @@ const community=(id:string)=>'/communities/'+encodeURIComponent(id);
 const topicPath=(id:string,topic:string)=>community(id)+'/topics/'+encodeURIComponent(topic);
 const conversation=(id:string)=>'/messages/conversations/'+encodeURIComponent(id);
 export const api = {
+ sessions:(token:string)=>request<SessionInfo[]>('/auth/sessions','GET',token),
+ revokeOthers:(token:string)=>request<void>('/auth/sessions/revoke-others','POST',token),
+ changePassword:(token:string,currentPassword:string,newPassword:string)=>request<void>('/auth/password','POST',token,{currentPassword,newPassword}),
+ moderationAccess:(token:string)=>request<{allowed:boolean}>('/moderation/access','GET',token),
+ moderationReports:(token:string)=>request<ReportCase[]>('/moderation/reports','GET',token),
+ resolveReport:(token:string,kind:'post'|'review',id:string,action:'dismiss'|'hide',reason:string)=>request<void>('/moderation/'+kind+'/'+encodeURIComponent(id)+'/resolve','POST',token,{action,reason}),
  reputation:(handle:string)=>request<Reputation>('/software/'+encodeURIComponent(handle)+'/reputation'),
  reviews:(handle:string,after='')=>request<Page<Review>>('/software/'+encodeURIComponent(handle)+'/reviews?'+params({after})),
  myReview:(token:string,id:string)=>request<MyReview>('/reputation/software/'+encodeURIComponent(id)+'/mine','GET',token),

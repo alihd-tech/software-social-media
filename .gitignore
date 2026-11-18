@@ -9,3 +9,5 @@ coverage/
 *.log
 backend/bin/
 .DS_Store
+
+!.env.production.example

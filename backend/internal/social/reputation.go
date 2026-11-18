@@ -78,9 +78,10 @@ func(a *API) saveReview(w http.ResponseWriter,r *http.Request,tx pgx.Tx,p actor)
  id,ok:=pathID(w,r,"id");if !ok||!reviewEligible(w,r,tx,p,id){return false}
  var v struct{Rating int;Body string};if !input(w,r,&v){return false};v.Body=strings.TrimSpace(v.Body);if !validReview(v.Rating,v.Body){fail(w,400,"rating 1–5 and review text required");return false}
  // Serialize edits per account/product, keep one review, and discard votes when its content changes.
- var rid string;var oldRating int;var oldBody string
+ var rid string;var oldRating int;var oldBody string;var moderated bool
  _,err:=tx.Exec(r.Context(),"SELECT pg_advisory_xact_lock(hashtextextended($1::text||':'||$2::text, 72318))",p.account,id);if err!=nil{dbfail(w,err);return false}
- err=tx.QueryRow(r.Context(),"SELECT id::text,rating,body FROM software_reviews WHERE software_id=$1 AND account_id=$2 FOR UPDATE",id,p.account).Scan(&rid,&oldRating,&oldBody)
+ err=tx.QueryRow(r.Context(),"SELECT id::text,rating,body,moderated_at IS NOT NULL FROM software_reviews WHERE software_id=$1 AND account_id=$2 FOR UPDATE",id,p.account).Scan(&rid,&oldRating,&oldBody,&moderated)
+ if err==nil&&moderated{fail(w,403,"review removed by moderation");return false}
  if errors.Is(err,pgx.ErrNoRows){_,err=tx.Exec(r.Context(),"INSERT INTO software_reviews(software_id,account_id,rating,body) VALUES($1,$2,$3,$4)",id,p.account,v.Rating,v.Body)}else if err==nil&&(oldRating!=v.Rating||oldBody!=v.Body){
   _,err=tx.Exec(r.Context(),"UPDATE software_reviews SET rating=$2,body=$3,updated_at=now() WHERE id=$1",rid,v.Rating,v.Body)
   if err==nil{_,err=tx.Exec(r.Context(),"DELETE FROM software_review_helpful WHERE review_id=$1",rid)}
@@ -89,7 +90,7 @@ func(a *API) saveReview(w http.ResponseWriter,r *http.Request,tx pgx.Tx,p actor)
 }
 func(a *API) deleteReview(w http.ResponseWriter,r *http.Request,tx pgx.Tx,p actor)bool{
  id,ok:=pathID(w,r,"id");if !ok{return false}
- _,err:=tx.Exec(r.Context(),"DELETE FROM software_reviews WHERE software_id=$1 AND account_id=$2",id,p.account)
+ _,err:=tx.Exec(r.Context(),"DELETE FROM software_reviews WHERE software_id=$1 AND account_id=$2 AND moderated_at IS NULL",id,p.account)
  if err!=nil{dbfail(w,err);return false};return true
 }
 func(a *API) endorse(w http.ResponseWriter,r *http.Request,tx pgx.Tx,p actor)bool{

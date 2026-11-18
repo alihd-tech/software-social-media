@@ -32,3 +32,7 @@ Open Releases and community on a software identity, or Communities, Messages and
 ## P7 — Reputation and recommendations
 
 Published software has ratings, reviews, endorsements and related products. Owners/admins manage product relationships; signed-in users can access personalized recommendations from discovery. See [P7 design and trust limitations](docs/reputation-recommendations.md).
+
+## P8 — Operational hardening
+
+See [production runbook](docs/production.md), standalone production Compose and local verification script. This development platform is not yet cleared for public production use.
